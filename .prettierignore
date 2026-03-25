@@ -1,0 +1,8 @@
+package-lock.json
+pnpm-lock.yaml
+yarn.lock
+coverage
+dist
+src/routeTree.gen.ts
+.agents
+.claude
