@@ -4,7 +4,7 @@ import path from 'node:path'
 
 const host = process.env.HEALTHCHECK_HOST ?? '127.0.0.1'
 const port = Number.parseInt(process.env.PORT ?? '4173', 10)
-const url = `http://${host}:${port}/health`
+const url = `http://${host}:${port}/health.json`
 const timeoutMs = 30_000
 const viteBinary = path.join(
   process.cwd(),

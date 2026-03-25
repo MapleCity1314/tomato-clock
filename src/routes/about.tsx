@@ -15,8 +15,8 @@ function About() {
         <p className="m-0 max-w-3xl text-base leading-8 text-[var(--sea-ink-soft)]">
           The starter boilerplate has been trimmed down and replaced with a
           working engineering baseline: consistent scripts, test setup, CI, and
-          a server-side health endpoint. From here, you can focus on actual
-          timer features instead of redoing project plumbing.
+          a static health asset. The UI layer stays independent from server-only
+          route logic, so you can keep iterating as a frontend-first app.
         </p>
       </section>
     </main>

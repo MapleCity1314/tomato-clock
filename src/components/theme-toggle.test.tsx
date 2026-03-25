@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import ThemeToggle from './ThemeToggle'
+import ThemeToggle from './theme-toggle'
 
 describe('ThemeToggle', () => {
   it('cycles through auto, light, dark, and back to auto', () => {

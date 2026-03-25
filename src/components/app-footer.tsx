@@ -1,6 +1,6 @@
-import { siteConfig } from '../config/site'
+import { siteConfig } from '../config/site-config'
 
-export default function Footer() {
+export default function AppFooter() {
   const year = new Date().getFullYear()
 
   return (
@@ -9,8 +9,8 @@ export default function Footer() {
         <p className="m-0 text-sm">
           &copy; {year} {siteConfig.name}. Built for focused work.
         </p>
-        <a href="/health" className="island-kicker m-0 no-underline">
-          Service health available at /health
+        <a href="/health.json" className="island-kicker m-0 no-underline">
+          Service health available at /health.json
         </a>
       </div>
       <div className="mt-4 flex justify-center gap-4">

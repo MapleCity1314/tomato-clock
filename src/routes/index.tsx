@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { siteConfig } from '../config/site'
+import { siteConfig } from '../config/site-config'
 
 export const Route = createFileRoute('/')({ component: App })
 
@@ -16,11 +16,11 @@ function App() {
         <p className="mb-8 max-w-2xl text-base text-[var(--sea-ink-soft)] sm:text-lg">
           This baseline keeps the UI lightweight while adding the engineering
           pieces you actually need: linting, type checks, Vitest, CI, and a
-          deployable health endpoint.
+          frontend-friendly health check asset.
         </p>
         <div className="flex flex-wrap gap-3">
           <a
-            href="/health"
+            href="/health.json"
             className="rounded-full border border-[rgba(50,143,151,0.3)] bg-[rgba(79,184,178,0.14)] px-5 py-2.5 text-sm font-semibold text-[var(--lagoon-deep)] no-underline transition hover:-translate-y-0.5 hover:bg-[rgba(79,184,178,0.24)]"
             target="_blank"
             rel="noreferrer"
@@ -51,8 +51,8 @@ function App() {
             'Pushes and pull requests automatically run the project checks.',
           ],
           [
-            'Health Endpoint',
-            'Use /health for probe checks in previews, containers, or uptime monitors.',
+            'Static Health Asset',
+            'Use /health.json for probes without coupling UI to server route handlers.',
           ],
         ].map(([title, desc], index) => (
           <article
@@ -81,7 +81,7 @@ function App() {
             Run <code>pnpm validate</code> before pushing changes.
           </li>
           <li>
-            Run <code>pnpm healthcheck</code> to verify the built app.
+            Run <code>pnpm healthcheck</code> to verify the static health asset.
           </li>
         </ul>
       </section>

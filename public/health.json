@@ -1,0 +1,6 @@
+{
+  "status": "ok",
+  "service": "tomato-clock",
+  "runtime": "static-frontend",
+  "uiDecoupledFromServer": true
+}

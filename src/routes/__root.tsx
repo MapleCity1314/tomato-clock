@@ -1,9 +1,9 @@
 import { HeadContent, Scripts, createRootRoute } from '@tanstack/react-router'
 import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools'
 import { TanStackDevtools } from '@tanstack/react-devtools'
-import { siteConfig } from '../config/site'
-import Footer from '../components/Footer'
-import Header from '../components/Header'
+import { siteConfig } from '../config/site-config'
+import Footer from '../components/app-footer'
+import Header from '../components/app-header'
 
 import appCss from '../styles.css?url'
 
