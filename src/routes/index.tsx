@@ -2,6 +2,8 @@ import { createFileRoute } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties, FormEvent, TouchEvent } from 'react'
 import nightBackground from '../assets/bg-activate-night-image.png'
+import bgActivateNightVideo from '../assets/bg-activate-night.mp4'
+import washingActionNightVideo from '../assets/washing-action-night.mp4'
 import wallClockImage from '../assets/clock.png'
 import clockSetImage from '../assets/clock-set.png'
 import galleryIcon from '../assets/gallery.png'
@@ -31,12 +33,16 @@ const DIGIT_SPRITE_SHEET = { width: 768, height: 446 }
 const DIGIT_RENDER_HEIGHT = 42
 const SECONDS_PER_MINUTE = 60
 const SECONDS_PER_HOUR = 60 * SECONDS_PER_MINUTE
+const TIMER_TICK_MS = 250
+const VIDEO_CROSSFADE_MS = 140
 const GALLERY_TOMATO_MAX_WIDTH = 142
 const GALLERY_TOMATO_MAX_HEIGHT = 174
 
 type MenuAction = 'gallery' | 'voice'
 type OverlayState = 'entering' | 'open' | 'closing' | 'closed'
 type ClockDigit = '0' | '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9'
+type SessionState = 'idle' | 'running' | 'completed'
+type VideoStage = 'idle' | 'activate-1' | 'activate-2' | 'washing'
 
 type MenuButtonProps = {
   action: MenuAction
@@ -167,6 +173,7 @@ export function App() {
   const [pressedAction, setPressedAction] = useState<MenuAction | null>(null)
   const [isVoiceOpen, setIsVoiceOpen] = useState(false)
   const [clockSetState, setClockSetState] = useState<OverlayState>('entering')
+  const [sessionState, setSessionState] = useState<SessionState>('idle')
   const [galleryState, setGalleryState] = useState<OverlayState>('closed')
   const [currentGalleryIndex, setCurrentGalleryIndex] = useState(0)
   const [isCollectionDevMode, setIsCollectionDevMode] = useState(true)
@@ -175,11 +182,26 @@ export function App() {
   const [countdownSeconds, setCountdownSeconds] = useState(
     25 * SECONDS_PER_MINUTE,
   )
+  const [remainingMs, setRemainingMs] = useState<number | null>(null)
+  const [videoStage, setVideoStage] = useState<VideoStage>('idle')
+  const [videoSources, setVideoSources] = useState<[string | null, string | null]>([
+    null,
+    null,
+  ])
+  const [activeVideoLayer, setActiveVideoLayer] = useState<0 | 1>(0)
   const menuTimeoutRef = useRef<number | null>(null)
   const clockSetTimeoutRef = useRef<number | null>(null)
   const galleryTimeoutRef = useRef<number | null>(null)
+  const sessionTimerRef = useRef<number | null>(null)
+  const sessionStartedAtRef = useRef<number | null>(null)
+  const videoSwapTimeoutRef = useRef<number | null>(null)
   const galleryViewportRef = useRef<HTMLDivElement | null>(null)
   const galleryTouchStartRef = useRef<number | null>(null)
+  const videoLayerRefs = useRef<
+    [HTMLVideoElement | null, HTMLVideoElement | null]
+  >([null, null])
+  const activeVideoLayerRef = useRef<0 | 1>(0)
+  const videoStageRef = useRef<VideoStage>('idle')
 
   useEffect(() => {
     clockSetTimeoutRef.current = window.setTimeout(() => {
@@ -198,8 +220,24 @@ export function App() {
       if (galleryTimeoutRef.current !== null) {
         window.clearTimeout(galleryTimeoutRef.current)
       }
+
+      if (sessionTimerRef.current !== null) {
+        window.clearInterval(sessionTimerRef.current)
+      }
+
+      if (videoSwapTimeoutRef.current !== null) {
+        window.clearTimeout(videoSwapTimeoutRef.current)
+      }
     }
   }, [])
+
+  useEffect(() => {
+    activeVideoLayerRef.current = activeVideoLayer
+  }, [activeVideoLayer])
+
+  useEffect(() => {
+    videoStageRef.current = videoStage
+  }, [videoStage])
 
   useEffect(() => {
     if (galleryState === 'closed') {
@@ -365,8 +403,138 @@ export function App() {
 
     clockSetTimeoutRef.current = window.setTimeout(() => {
       setClockSetState('closed')
+      startTimerSession(
+        Number.parseInt(nextMinutes, 10) * SECONDS_PER_MINUTE +
+          Number.parseInt(nextSeconds, 10),
+      )
     }, CLOCK_SET_EXIT_MS)
   }
+
+  function setVideoLayerRef(index: 0 | 1, node: HTMLVideoElement | null) {
+    videoLayerRefs.current[index] = node
+  }
+
+  function pauseVideoLayer(index: 0 | 1) {
+    const video = videoLayerRefs.current[index]
+
+    if (!video) {
+      return
+    }
+
+    video.pause()
+  }
+
+  function playVideoLayer(index: 0 | 1) {
+    const video = videoLayerRefs.current[index]
+
+    if (!video || !videoSources[index]) {
+      return
+    }
+
+    if (video.readyState === 0) {
+      video.load()
+    }
+
+    video.currentTime = 0
+
+    const playback = video.play()
+    if (playback && typeof playback.catch === 'function') {
+      playback.catch(() => {})
+    }
+  }
+
+  function transitionToVideoLayer(nextLayer: 0 | 1) {
+    playVideoLayer(nextLayer)
+    setActiveVideoLayer(nextLayer)
+
+    if (videoSwapTimeoutRef.current !== null) {
+      window.clearTimeout(videoSwapTimeoutRef.current)
+    }
+
+    videoSwapTimeoutRef.current = window.setTimeout(() => {
+      pauseVideoLayer(nextLayer === 0 ? 1 : 0)
+    }, VIDEO_CROSSFADE_MS)
+  }
+
+  function stopTimerSession() {
+    if (sessionTimerRef.current !== null) {
+      window.clearInterval(sessionTimerRef.current)
+      sessionTimerRef.current = null
+    }
+
+    if (videoSwapTimeoutRef.current !== null) {
+      window.clearTimeout(videoSwapTimeoutRef.current)
+      videoSwapTimeoutRef.current = null
+    }
+
+    pauseVideoLayer(0)
+    pauseVideoLayer(1)
+    setSessionState('completed')
+    setRemainingMs(0)
+    setVideoStage('idle')
+  }
+
+  function startTimerSession(durationSeconds: number) {
+    if (sessionTimerRef.current !== null) {
+      window.clearInterval(sessionTimerRef.current)
+    }
+
+    const durationMs = durationSeconds * 1000
+    sessionStartedAtRef.current = Date.now()
+    setSessionState('running')
+    setRemainingMs(durationMs)
+    setVideoSources([bgActivateNightVideo, bgActivateNightVideo])
+    setActiveVideoLayer(0)
+    setVideoStage('activate-1')
+
+    sessionTimerRef.current = window.setInterval(() => {
+      const startedAt = sessionStartedAtRef.current
+
+      if (startedAt === null) {
+        return
+      }
+
+      const nextRemainingMs = Math.max(
+        durationMs - (Date.now() - startedAt),
+        0,
+      )
+
+      setRemainingMs(nextRemainingMs)
+
+      if (nextRemainingMs === 0) {
+        stopTimerSession()
+      }
+    }, TIMER_TICK_MS)
+  }
+
+  function handleVideoEnded(layerIndex: 0 | 1) {
+    if (
+      sessionState !== 'running' ||
+      layerIndex !== activeVideoLayerRef.current
+    ) {
+      return
+    }
+
+    if (videoStageRef.current === 'activate-1') {
+      setVideoStage('activate-2')
+      setVideoSources([washingActionNightVideo, bgActivateNightVideo])
+      transitionToVideoLayer(1)
+      return
+    }
+
+    if (videoStageRef.current === 'activate-2') {
+      setVideoStage('washing')
+      transitionToVideoLayer(0)
+    }
+  }
+
+  useEffect(() => {
+    if (sessionState !== 'running') {
+      return
+    }
+
+    playVideoLayer(activeVideoLayer)
+  }, [activeVideoLayer, sessionState, videoSources])
 
   const previewMinutes = padTimeInput(minutesInput, DEFAULT_MINUTES, 99)
   const previewSeconds = padTimeInput(secondsInput, DEFAULT_SECONDS, 59)
@@ -383,29 +551,59 @@ export function App() {
     previewMinutes,
     previewSeconds,
   )
-  const activeClockSeconds = isClockSetVisible
-    ? previewDurationSeconds
-    : countdownSeconds
-  const minuteHandRotation =
-    ((activeClockSeconds / SECONDS_PER_MINUTE) % 60) * 6
-  const hourHandRotation =
+  const activeClockMs = isClockSetVisible
+    ? previewDurationSeconds * 1000
+    : remainingMs ?? countdownSeconds * 1000
+  const activeClockSeconds = activeClockMs / 1000
+  const minuteHandRotation = (
+    ((activeClockSeconds / SECONDS_PER_MINUTE) % 60) *
+    6
+  ).toFixed(3)
+  const hourHandRotation = (
     ((activeClockSeconds % (12 * SECONDS_PER_HOUR)) / (12 * SECONDS_PER_HOUR)) *
     360
+  ).toFixed(3)
 
   return (
     <>
       <main className="mobile-app-shell">
         <section className="mobile-stage">
-          <img
-            className="mobile-scene-background"
-            src={nightBackground}
-            alt=""
-            width={720}
-            height={1290}
-            fetchPriority="high"
-            decoding="async"
-            draggable={false}
-          />
+          <div className="mobile-scene-background" aria-hidden="true">
+            <img
+              className="mobile-scene-background-poster"
+              src={nightBackground}
+              alt=""
+              width={720}
+              height={1290}
+              fetchPriority="high"
+              decoding="async"
+              draggable={false}
+            />
+            {[0, 1].map((layer) => {
+              const source = videoSources[layer]
+              const isActiveLayer = activeVideoLayer === layer && source
+              const shouldLoop =
+                videoStage === 'washing' && source === washingActionNightVideo
+
+              return (
+                <video
+                  key={layer}
+                  ref={(node) => {
+                    setVideoLayerRef(layer as 0 | 1, node)
+                  }}
+                  className="mobile-scene-video"
+                  data-active={isActiveLayer ? 'true' : 'false'}
+                  data-testid={`scene-video-layer-${layer}`}
+                  src={source ?? undefined}
+                  preload="auto"
+                  playsInline
+                  muted
+                  loop={shouldLoop}
+                  onEnded={() => handleVideoEnded(layer as 0 | 1)}
+                />
+              )
+            })}
+          </div>
           <div
             className="mobile-wall-clock"
             data-testid="wall-clock"

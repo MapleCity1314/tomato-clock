@@ -114,6 +114,8 @@ body::after {
 }
 
 .mobile-scene-background,
+.mobile-scene-background-poster,
+.mobile-scene-video,
 .mobile-wall-clock,
 .mobile-scene-vignette,
 .mobile-scene-gradient,
@@ -123,11 +125,31 @@ body::after {
 
 .mobile-scene-background {
   inset: 0;
+  overflow: hidden;
+}
+
+.mobile-scene-background-poster,
+.mobile-scene-video {
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
   object-position: center;
+}
+
+.mobile-scene-background-poster {
   filter: saturate(1.04) contrast(1.03);
+}
+
+.mobile-scene-video {
+  opacity: 0;
+  transition: opacity 140ms linear;
+  filter: saturate(1.04) contrast(1.03);
+  will-change: opacity;
+}
+
+.mobile-scene-video[data-active='true'] {
+  opacity: 1;
 }
 
 .mobile-wall-clock {
